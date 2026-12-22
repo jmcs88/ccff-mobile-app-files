@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calvary Chapel Fergus Falls — Smart TV</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    /* Roku SceneGraph Light Slate & Navy Focus Palette */
+    :root {
+      --bg-canvas: #D5DCE4;
+      --bg-overhang: #C5CED8;
+      --text-primary: #161B22;
+      --text-secondary: #2D3748;
+      --text-muted: #4A5568;
+      --focus-bg: #1E4E8C;
+      --focus-text: #FFFFFF;
+      --btn-unfocused-bg: #BCC6D2;
+      --btn-unfocused-text: #161B22;
+      --pill-purple: #6D28D9;
+      --card-surface: #C8D1DC;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    }
+
+    /* Full-width adaptive stage so 1920x1080 Roku layout fills the entire screen */
+    #stage-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    #tv-stage {
+      width: 1920px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      transform-origin: center center;
+      will-change: transform;
+      flex-shrink: 0;
+    }
+
+    /* Roku-style Top Overhang Bar */
+    .overhang {
+      position: relative;
+      height: 132px;
+      background: var(--bg-overhang);
+      border-bottom: 2px solid rgba(22, 27, 34, 0.12);
+      padding: 14px 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .brand-badge {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 4px solid var(--text-primary);
+      object-fit: cover;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+
+    .brand-main {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: #B93829;
+      margin-top: 4px;
+    }
+
+    .service-meta {
+      text-align: right;
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+    }
+
+    /* Views */
+    .view {
+      position: absolute;
+      top: 132px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: none;
+      padding: 20px 64px 28px 64px;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Active Item Summary Header above Grid Rows */
+    .active-summary {
+      min-height: 112px;
+      margin-bottom: 10px;
+    }
+
+    .active-title {
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 6px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .active-desc {
+      font-size: 25px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Roku GridView Rows */
+    #grid-container {
+      position: relative;
+      height: 790px;
+      overflow: hidden;
+    }
+
+    #grid-scroller {
+      transition: transform 0.22s ease-out;
+    }
+
+    .grid-row {
+      margin-bottom: 22px;
+    }
+
+    .row-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .row-title {
+      font-size: 31px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .row-counter {
+      font-size: 25px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .row-track {
+      display: flex;
+      gap: 24px;
+      transition: transform 0.2s ease-out;
+      padding: 6px;
+    }
+
+    /* 16:9 Roku Poster Card */
+    .poster-card {
+      flex: 0 0 420px;
+      width: 420px;
+      background: var(--card-surface);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 5px solid transparent;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+
+    .poster-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1A202C;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .poster-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .live-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: #DC2626;
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 5px;
+      letter-spacing: 0.6px;
+    }
+
+    .poster-caption {
+      padding: 10px 14px;
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .focused {
+      border-color: var(--focus-bg) !important;
+      background: var(--focus-bg) !important;
+      color: var(--focus-text) !important;
+      transform: scale(1.04);
+      box-shadow: 0 10px 24px rgba(30, 78, 140, 0.35);
+      z-index: 5;
+    }
+
+    .focused .poster-caption,
+    .focused .btn-label {
+      color: var(--focus-text) !important;
+    }
+
+    /* Roku DetailsView */
+    .details-layout {
+      display: flex;
+      gap: 56px;
+      align-items: flex-start;
+      padding-top: 28px;
+      height: 100%;
+    }
+
+    .details-art-box {
+      width: 560px;
+      aspect-ratio: 16 / 9;
+      background: #1A202C;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    }
+
+    .details-art-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .details-info {
+      flex: 1;
+      max-width: 1080px;
+    }
+
+    .details-title {
+      font-size: 46px;
+      font-weight: 800;
+      color: #111827;
+      margin: 0 0 18px 0;
+      line-height: 1.2;
+    }
+
+    .details-desc {
+      font-size: 28px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      margin: 0 0 36px 0;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .roku-btn {
+      min-width: 240px;
+      height: 76px;
+      padding: 0 32px;
+      border-radius: 8px;
+      border: 4px solid transparent;
+      background: var(--btn-unfocused-bg);
+      color: var(--btn-unfocused-text);
+      font-size: 30px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 28px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Calvary Online Radio Screen */
+    .center-stage-view {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      height: 100%;
+      padding-bottom: 24px;
+    }
+
+    .center-stage-view.active {
+      display: flex;
+    }
+
+    .radio-heading {
+      font-size: 44px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 22px 0;
+    }
+
+    .radio-artwork-card {
+      width: 440px;
+      height: 310px;
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 24px rgba(22, 27, 34, 0.12);
+      margin-bottom: 24px;
+    }
+
+    .radio-logo-text {
+      font-size: 54px;
+      font-weight: 900;
+      line-height: 1.02;
+      color: #1B1464;
+      letter-spacing: 1px;
+    }
+
+    .radio-logo-accent {
+      background: linear-gradient(90deg, #9333EA, #2563EB);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .radio-url-pill {
+      margin-top: 18px;
+      background: var(--pill-purple);
+      color: #FFFFFF;
+      font-size: 24px;
+      font-weight: 700;
+      padding: 8px 24px;
+      border-radius: 999px;
+    }
+
+    .status-line {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 28px;
+      min-height: 42px;
+    }
+
+    /* Sermon / Media Audio Screen */
+    .sermon-cover {
+      width: 340px;
+      height: 340px;
+      border-radius: 12px;
+      object-fit: cover;
+      box-shadow: 0 12px 26px rgba(22, 27, 34, 0.18);
+      margin-bottom: 22px;
+      background: #FFFFFF;
+    }
+
+    /* Video Player Overlay */
+    #video-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    #video-overlay.active {
+      display: flex;
+    }
+
+    #video-el {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000000;
+    }
+
+    #video-hud {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+      padding: 18px 48px;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      transition: opacity 0.25s ease;
+      z-index: 5;
+    }
+
+    #video-hud.hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #video-overlay .roku-btn {
+      min-width: 150px;
+      height: 56px;
+      padding: 0 20px;
+      font-size: 24px;
+    }
+
+    /* Settings & Episodes Modal Dialog */
+    #modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #modal-backdrop.active {
+      display: flex;
+    }
+
+    .dialog-box {
+      width: 920px;
+      background: var(--bg-canvas);
+      border: 4px solid var(--focus-bg);
+      border-radius: 14px;
+      padding: 38px 44px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      max-height: 82vh;
+      overflow-y: auto;
+    }
+
+    .dialog-title {
+      font-size: 38px;
+      font-weight: 800;
+      margin: 0 0 14px 0;
+      color: var(--text-primary);
+    }
+
+    .dialog-msg {
+      font-size: 25px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      margin: 0 0 28px 0;
+      white-space: pre-line;
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dialog-actions .roku-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 146px;
+      right: 64px;
+      background: #1E4E8C;
+      color: #FFFFFF;
+      font-size: 22px;
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 8px;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <div id="tv-stage">
+      <!-- Roku Top Overhang -->
+      <header class="overhang">
+        <div class="brand-lockup">
+          <img
+            class="brand-badge"
+            src="logo.png"
+            alt="Calvary Chapel Fergus Falls Logo"
+          />
+          <div class="brand-titles">
+            <div class="brand-main">CALVARY CHAPEL</div>
+            <div class="brand-sub">FERGUS FALLS</div>
+          </div>
+        </div>
+
+        <div class="service-meta">
+          <div>Sundays @ 10:00 AM &bull; 1500 S Cascade St, Fergus Falls</div>
+          <div>CCFergusFalls.com &bull; Press * for Settings</div>
+        </div>
+      </header>
+
+      <div id="toast" class="toast-banner"></div>
+
+      <!-- 1. HOME GRID VIEW -->
+      <section id="view-grid" class="view active">
+        <div class="active-summary">
+          <h2 id="summary-title" class="active-title">Live Online Radio</h2>
+          <p id="summary-desc" class="active-desc">Listen to our 24/7 live online radio broadcast.</p>
+        </div>
+        <div id="grid-container">
+          <div id="grid-scroller"></div>
+        </div>
+      </section>
+
+      <!-- 2. DETAILS VIEW -->
+      <section id="view-details" class="view">
+        <div class="details-layout">
+          <div class="details-art-box">
+            <img id="details-img" src="" alt="" />
+          </div>
+          <div class="details-info">
+            <h2 id="details-title" class="details-title"></h2>
+            <p id="details-desc" class="details-desc"></p>
+            <div class="btn-row" style="justify-content:flex-start;">
+              <button id="details-primary-btn" class="roku-btn nav-item" data-nav="details">Play</button>
+              <button id="details-back-btn" class="roku-btn nav-item" data-nav="details">Back</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. CALVARY ONLINE RADIO VIEW -->
+      <section id="view-radio" class="view center-stage-view">
+        <h2 class="radio-heading">Calvary Online Radio</h2>
+        <div class="radio-artwork-card">
+          <div class="radio-logo-text">
+            <span class="radio-logo-accent">ONLINE</span><br />
+            RADIO
+          </div>
+          <div class="radio-url-pill">CCFergusFalls.com/Radio</div>
+        </div>
+        <div id="radio-status" class="status-line">Live &bull; Ready</div>
+        <div class="btn-row">
+          <button id="radio-pause-btn" class="roku-btn nav-item" data-nav="radio">Pause</button>
+          <button id="radio-live-btn" class="roku-btn nav-item" data-nav="radio">Go Live</button>
+          <button id="radio-mute-btn" class="roku-btn nav-item" data-nav="radio">Mute</button>
+        </div>
+      </section>
+
+      <!-- 4. SERMON / PODCAST AUDIO VIEW -->
+      <section id="view-sermon" class="view center-stage-view">
+        <h2 id="sermon-title" class="radio-heading">Sermon Title</h2>
+        <img id="sermon-img" class="sermon-cover" src="" alt="" />
+        <div id="sermon-status" class="status-line">Playing &bull; 0:00</div>
+        <div class="btn-row">
+          <button id="sermon-rew-btn" class="roku-btn nav-item" data-nav="sermon">-15s</button>
+          <button id="sermon-pause-btn" class="roku-btn nav-item" data-nav="sermon">Pause</button>
+          <button id="sermon-ff-btn" class="roku-btn nav-item" data-nav="sermon">+15s</button>
+          <button id="sermon-mute-btn" class="roku-btn nav-item" data-nav="sermon">Mute</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 5. FULLSCREEN VIDEO OVERLAY -->
+  <div id="video-overlay">
+    <video id="video-el" playsinline preload="auto"></video>
+    <div id="video-hud">
+      <div>
+        <div id="video-title" style="font-size:28px;font-weight:700;"></div>
+        <div id="video-sub" style="font-size:19px;color:#CBD5E1;margin-top:4px;">Loading stream...</div>
+      </div>
+      <div class="btn-row" style="gap:16px;">
+        <button id="vid-rew" class="roku-btn nav-item" data-nav="video">-15s</button>
+        <button id="vid-play" class="roku-btn nav-item" data-nav="video">Pause</button>
+        <button id="vid-ff" class="roku-btn nav-item" data-nav="video">+15s</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. SETTINGS / EPISODES MODAL DIALOG -->
+  <div id="modal-backdrop">
+    <div class="dialog-box">
+      <h3 id="dialog-title" class="dialog-title">Channel Settings</h3>
+      <p id="dialog-msg" class="dialog-msg"></p>
+      <div id="dialog-actions" class="dialog-actions"></div>
+    </div>
+  </div>
+
+  <audio id="audio-el" preload="none"></audio>
+
+  <script>
+    const CONFIG = {
+      radioStream: "https://ny1.radio.primcast.com/4582/stream",
+      radioStatsUrl: "https://sapircast.caster.fm:12380/status-json.xsl",
+      radioImg: "https://ccfergusfalls.com/wp-content/uploads/2026/12/a2894021-6813-43ae-80ce-126ab3eda1d6jpg-picsart-backgroundremover-edited.webp",
+      workerUrl: "https://videoparser.joshua-t-molter.workers.dev",
+      rssUrl: "https://rough-truth-4859.joshua-t-molter.workers.dev/",
+      bibleBooks: [
+        "Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth",
+        "1 Samuel","2 Samuel","1 Kings","2 Kings","1 Chronicles","2 Chronicles","Ezra","Nehemiah",
+        "Esther","Job","Psalms","Proverbs","Ecclesiastes","Song of Solomon","Isaiah","Jeremiah",
+        "Lamentations","Ezekiel","Daniel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum",
+        "Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Matthew","Mark","Luke","John","Acts",
+        "Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians",
+        "1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews",
+        "James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"
+      ]
+    };
+
+    const state = {
+      currentView: "grid", // 'grid' | 'details' | 'radio' | 'sermon' | 'video'
+      prevViewBeforeMedia: "grid",
+      rows: [],
+      rowIndex: 0,
+      colIndex: 0,
+      selectedItem: null,
+      selectedRow: null,
+      autoPlayNext: localStorage.getItem("ccff_autoplay") !== "false",
+      modalOpen: false,
+      modalType: null, // 'settings' | 'episodes'
+      focusIndexInView: 0,
+      hlsInstance: null,
+      activeVideoItem: null,
+      radioNowPlaying: ""
+    };
+
+    const audioEl = document.getElementById("audio-el");
+    const videoEl = document.getElementById("video-el");
+    const videoOverlay = document.getElementById("video-overlay");
+    const videoHud = document.getElementById("video-hud");
+    const videoSub = document.getElementById("video-sub");
+    let hudHideTimer = null;
+    let mediaSessionId = 0;
+
+    function getRadioStatusLabel(prefix = "Live") {
+      return state.radioNowPlaying
+        ? `${prefix} \u2022 ${state.radioNowPlaying}`
+        : `${prefix} \u2022 Calvary Online Radio`;
+    }
+
+    async function fetchRadioNowPlaying() {
+      const str = await fetchTextSafe(CONFIG.radioStatsUrl, 5000);
+      if (!str) return null;
+      try {
+        const data = JSON.parse(str);
+        const rawSrc = data && data.icestats ? data.icestats.source : null;
+        const src = Array.isArray(rawSrc) ? rawSrc[0] : rawSrc;
+        if (!src || typeof src !== "object") return null;
+
+        const nowTitle = cleanHtmlEntities(
+          (src.metadata && src.metadata.x_icy_title) ||
+          src.title ||
+          src["display-title"] ||
+          ""
+        ).trim();
+
+        if (nowTitle) {
+          state.radioNowPlaying = nowTitle;
+          const radioItem = state.rows[0] && state.rows[0].items[0];
+          if (radioItem && radioItem.kind === "radio") {
+            radioItem.description = `Now Playing: ${nowTitle} \u2022 24/7 live online radio broadcast.`;
+            if (state.currentView === "grid" && state.rowIndex === 0 && state.colIndex === 0) {
+              document.getElementById("summary-desc").textContent = radioItem.description;
+            }
+          }
+          if (state.currentView === "radio") {
+            const prefix = audioEl.paused ? "Paused" : "Live";
+            document.getElementById("radio-status").textContent = getRadioStatusLabel(prefix);
+          }
+        }
+        return { title: nowTitle };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    setInterval(fetchRadioNowPlaying, 20000);
+
+    function setVideoSubtext(text) {
+      if (videoSub) videoSub.textContent = text;
+    }
+
+    function showVideoHud(autoHide = true) {
+      if (!videoHud) return;
+      videoHud.classList.remove("hud-hidden");
+      clearTimeout(hudHideTimer);
+      if (autoHide && !videoEl.paused) {
+        hudHideTimer = setTimeout(() => {
+          videoHud.classList.add("hud-hidden");
+        }, 3500);
+      }
+    }
+
+    videoOverlay.addEventListener("mousemove", () => {
+      if (state.currentView === "video") {
+        showVideoHud(!videoEl.paused);
+      }
+    });
+
+    function stopAllMedia(keepAudio = false, keepVideo = false) {
+      if (!keepAudio) {
+        mediaSessionId++;
+        audioEl.pause();
+        audioEl.removeAttribute("src");
+        audioEl.load();
+      }
+      if (!keepVideo) {
+        state.activeVideoItem = null;
+        videoEl.pause();
+        if (state.hlsInstance) {
+          state.hlsInstance.destroy();
+          state.hlsInstance = null;
+        }
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      }
+    }
+
+    // Full-width adaptive 1920x1080 stage scaling
+    function fitStage() {
+      const stage = document.getElementById("tv-stage");
+      if (!stage) return;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
+      const scaleX = vw / 1920;
+      const scaleY = vh / 1080;
+      stage.style.width = "1920px";
+      stage.style.height = "1080px";
+      stage.style.transform = `scale(${scaleX}, ${scaleY})`;
+    }
+    window.addEventListener("resize", fitStage);
+    window.addEventListener("orientationchange", fitStage);
+    document.addEventListener("DOMContentLoaded", fitStage);
+    if (window.ResizeObserver) {
+      const stageWrapEl = document.getElementById("stage-wrap");
+      if (stageWrapEl) {
+        new ResizeObserver(fitStage).observe(stageWrapEl);
+      }
+    }
+    fitStage();
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function cleanHtmlEntities(rawText) {
+      if (!rawText) return "";
+      return String(rawText)
+        .replace(/&quot;|&#34;|&#8220;|&#8221;/g, '"')
+        .replace(/&apos;|&#39;|&#039;|&#8216;|&#8217;/g, "'")
+        .replace(/&amp;|&#38;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&ndash;|&mdash;|&#8211;|&#8212;/g, "-");
+    }
+
+    function matchBibleBook(rawTitle) {
+      let t = String(rawTitle || "").toLowerCase();
+      t = t.replace(/\b(1st|i)\b/g, "1")
+           .replace(/\b(2nd|ii)\b/g, "2")
+           .replace(/\b(3rd|iii)\b/g, "3")
+           .replace(/\bpsalm\b/g, "psalms");
+
+      const passes = [true, false];
+      for (const numberedOnly of passes) {
+        for (const book of CONFIG.bibleBooks) {
+          const bl = book.toLowerCase();
+          const isNum = bl.startsWith("1 ") || bl.startsWith("2 ") || bl.startsWith("3 ");
+          if (isNum === numberedOnly) {
+            const escaped = bl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const rx = new RegExp("(^|[^a-z0-9])" + escaped + "([^a-z]|$)", "i");
+            if (rx.test(t)) return book;
+          }
+        }
+      }
+      return "";
+    }
+
+    async function fetchTextSafe(url, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return "";
+        return await res.text();
+      } catch (_) {
+        return "";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchRumbleEmbed(videoId, forceLive) {
+      const str = await fetchTextSafe(`https://rumble.com/embedJS/u3/?request=video&ver=2&v=${encodeURIComponent(videoId)}`);
+      if (!str) return null;
+      let js = null;
+      try { js = JSON.parse(str); } catch (_) { return null; }
+      if (!js || !js.ua) return null;
+
+      const isLive = Boolean(forceLive || js.live === 2 || js.live === 1);
+      let mediaUrl = "";
+      let fmt = "mp4";
+
+      if (isLive && js.ua.hls && js.ua.hls.auto && js.ua.hls.auto.url) {
+        mediaUrl = js.ua.hls.auto.url;
+        fmt = "hls";
+      } else if (js.ua.mp4 && typeof js.ua.mp4 === "object") {
+        let best = -1;
+        for (const k of Object.keys(js.ua.mp4)) {
+          const q = Number(k);
+          if (!Number.isNaN(q) && q >= best && js.ua.mp4[k] && js.ua.mp4[k].url) {
+            best = q;
+            mediaUrl = js.ua.mp4[k].url;
+          }
+        }
+      } else if (js.ua.hls && js.ua.hls.auto && js.ua.hls.auto.url) {
+        mediaUrl = js.ua.hls.auto.url;
+        fmt = "hls";
+      }
+
+      if (!mediaUrl) return null;
+
+      let title = js.title ? cleanHtmlEntities(js.title) : "";
+      if (!title) return null;
+
+      let desc = "Watch this message from Calvary Chapel Fergus Falls.";
+      if (isLive) {
+        title = "LIVE: " + title;
+        desc = "Watch Calvary Chapel Fergus Falls live now.";
+      }
+
+      return {
+        id: videoId,
+        title,
+        description: desc,
+        url: mediaUrl,
+        format: fmt,
+        kind: "video",
+        isLive,
+        thumb: js.i || CONFIG.radioImg
+      };
+    }
+
+    async function fetchPodcastRss() {
+      const xmlStr = await fetchTextSafe(CONFIG.rssUrl);
+      if (!xmlStr) return [];
+      const doc = new DOMParser().parseFromString(xmlStr, "text/xml");
+      if (!doc || doc.querySelector("parsererror")) return [];
+
+      let cover = CONFIG.radioImg;
+      const itunesCover = doc.querySelector("channel > image[href], channel > \\:image[href]") ||
+        [...doc.getElementsByTagName("itunes:image")].find((n) => n.parentNode && n.parentNode.nodeName === "channel");
+      if (itunesCover && itunesCover.getAttribute("href")) {
+        cover = itunesCover.getAttribute("href");
+      } else {
+        const imgUrl = doc.querySelector("channel > image > url")?.textContent?.trim();
+        if (imgUrl) cover = imgUrl;
+      }
+
+      const items = [...doc.querySelectorAll("channel > item")].slice(0, 50);
+      const list = [];
+      for (const item of items) {
+        const enc = item.querySelector("enclosure");
+        const mp3Url = enc ? enc.getAttribute("url") : "";
+        if (!mp3Url) continue;
+
+        const title = cleanHtmlEntities(item.querySelector("title")?.textContent || "").trim();
+        if (!title) continue;
+
+        const rawDesc = item.querySelector("description")?.textContent || "";
+        const desc = cleanHtmlEntities(rawDesc.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+        if (!desc) continue;
+
+        let thumb = "";
+        const epItunes = item.getElementsByTagName("itunes:image")[0];
+        if (epItunes && epItunes.getAttribute("href")) thumb = epItunes.getAttribute("href");
+        if (!thumb) {
+          const mt = item.getElementsByTagName("media:thumbnail")[0];
+          if (mt && mt.getAttribute("url")) thumb = mt.getAttribute("url");
+        }
+        if (!thumb) thumb = cover;
+
+        list.push({
+          id: "podcast-audio-" + list.length,
+          title,
+          description: desc,
+          url: mp3Url,
+          format: "mp3",
+          kind: "audio",
+          thumb
+        });
+      }
+      return list;
+    }
+
+    async function loadGridFeed() {
+      showToast("Loading feeds...");
+      const rows = [];
+
+      rows.push({
+        title: "Live Radio",
+        items: [{
+          id: "live-radio-1",
+          title: "Live Online Radio",
+          description: "Listen to our 24/7 live online radio broadcast.",
+          url: CONFIG.radioStream,
+          format: "mp3",
+          kind: "radio",
+          thumb: CONFIG.radioImg
+        }]
+      });
+
+      const workerStr = await fetchTextSafe(CONFIG.workerUrl);
+      if (workerStr) {
+        try {
+          const listData = JSON.parse(workerStr);
+          if (listData && typeof listData === "object") {
+            if (listData.live_id) {
+              const liveNode = await fetchRumbleEmbed(listData.live_id, true);
+              if (liveNode) {
+                rows.push({ title: "Live Broadcast", items: [liveNode] });
+              }
+            }
+            if (Array.isArray(listData.video_ids) && listData.video_ids.length > 0) {
+              const videoItems = [];
+              for (const vidId of listData.video_ids) {
+                if (!vidId) continue;
+                const vNode = await fetchRumbleEmbed(vidId, false);
+                if (vNode) videoItems.push(vNode);
+              }
+              if (videoItems.length > 0) {
+                rows.push({ title: "Latest Messages", items: videoItems });
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const audioItems = await fetchPodcastRss();
+      if (audioItems.length > 0) {
+        const buckets = {};
+        const specialItems = [];
+
+        for (const ep of audioItems) {
+          const book = matchBibleBook(ep.title);
+          if (book) {
+            if (!buckets[book]) buckets[book] = [];
+            buckets[book].push(ep);
+          } else {
+            specialItems.push(ep);
+          }
+        }
+
+        for (const book of CONFIG.bibleBooks) {
+          if (buckets[book] && buckets[book].length > 0) {
+            rows.push({ title: "Study in " + book, items: buckets[book] });
+          }
+        }
+
+        if (specialItems.length > 0) {
+          rows.push({ title: "Special Services & Guest Speakers", items: specialItems });
+        }
+      }
+
+      state.rows = rows;
+      state.rowIndex = 0;
+      state.colIndex = 0;
+      renderGrid();
+      switchView("grid");
+      fetchRadioNowPlaying();
+      showToast("Feeds updated");
+    }
+
+    function renderGrid() {
+      const scroller = document.getElementById("grid-scroller");
+      scroller.innerHTML = "";
+
+      state.rows.forEach((row, rIdx) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "grid-row";
+        rowEl.dataset.rowIndex = rIdx;
+
+        const headerEl = document.createElement("div");
+        headerEl.className = "row-header";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "row-title";
+        titleEl.textContent = row.title;
+
+        const activeCol = (rIdx === state.rowIndex) ? state.colIndex : 0;
+        const counterEl = document.createElement("div");
+        counterEl.className = "row-counter";
+        counterEl.id = `row-counter-${rIdx}`;
+        counterEl.textContent = `${activeCol + 1} of ${row.items.length}`;
+
+        headerEl.appendChild(titleEl);
+        headerEl.appendChild(counterEl);
+
+        const trackEl = document.createElement("div");
+        trackEl.className = "row-track";
+        trackEl.id = `row-track-${rIdx}`;
+
+        row.items.forEach((item, cIdx) => {
+          const card = document.createElement("div");
+          card.className = "poster-card";
+          card.dataset.r = rIdx;
+          card.dataset.c = cIdx;
+
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "poster-thumb-wrap";
+
+          const img = document.createElement("img");
+          img.src = item.thumb || CONFIG.radioImg;
+          img.alt = item.title;
+          img.onerror = () => { img.src = CONFIG.radioImg; };
+
+          thumbWrap.appendChild(img);
+
+          if (item.isLive) {
+            const pill = document.createElement("div");
+            pill.className = "live-pill";
+            pill.textContent = "LIVE";
+            thumbWrap.appendChild(pill);
+          }
+
+          const caption = document.createElement("div");
+          caption.className = "poster-caption";
+          caption.textContent = item.title;
+
+          card.appendChild(thumbWrap);
+          card.appendChild(caption);
+
+          card.addEventListener("click", () => {
+            state.rowIndex = rIdx;
+            state.colIndex = cIdx;
+            updateGridFocus();
+            openDetails(row, item);
+          });
+
+          trackEl.appendChild(card);
+        });
+
+        rowEl.appendChild(headerEl);
+        rowEl.appendChild(trackEl);
+        scroller.appendChild(rowEl);
+      });
+
+      updateGridFocus();
+    }
+
+    function updateGridFocus() {
+      const row = state.rows[state.rowIndex];
+      if (!row) return;
+      state.colIndex = Math.max(0, Math.min(state.colIndex, row.items.length - 1));
+      const item = row.items[state.colIndex];
+
+      document.getElementById("summary-title").textContent = item.title;
+      document.getElementById("summary-desc").textContent = item.description;
+
+      document.querySelectorAll(".poster-card").forEach((el) => el.classList.remove("focused"));
+
+      state.rows.forEach((r, rIdx) => {
+        const colForRow = (rIdx === state.rowIndex) ? state.colIndex : 0;
+        const counter = document.getElementById(`row-counter-${rIdx}`);
+        if (counter) counter.textContent = `${colForRow + 1} of ${r.items.length}`;
+
+        const track = document.getElementById(`row-track-${rIdx}`);
+        if (track) {
+          const step = 420 + 24;
+          const maxShift = Math.max(0, r.items.length * step - 1780);
+          const shift = Math.min(maxShift, colForRow * step);
+          track.style.transform = `translateX(${-shift}px)`;
+        }
+      });
+
+      const activeCard = document.querySelector(`.poster-card[data-r="${state.rowIndex}"][data-c="${state.colIndex}"]`);
+      if (activeCard) activeCard.classList.add("focused");
+
+      const scroller = document.getElementById("grid-scroller");
+      const verticalShift = Math.max(0, (state.rowIndex - 1) * 355);
+      scroller.style.transform = `translateY(${-verticalShift}px)`;
+    }
+
+    function switchView(viewName) {
+      state.currentView = viewName;
+      document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.add("active");
+
+      state.focusIndexInView = 0;
+      applyViewFocus();
+    }
+
+    function getViewFocusables(viewName) {
+      if (viewName === "video") {
+        return [...document.querySelectorAll('#video-overlay .nav-item')];
+      }
+      return [...document.querySelectorAll(`#view-${viewName} .nav-item`)];
+    }
+
+    function applyViewFocus() {
+      document.querySelectorAll(".nav-item").forEach((el) => el.classList.remove("focused"));
+      const items = getViewFocusables(state.currentView);
+      if (items.length > 0) {
+        state.focusIndexInView = Math.max(0, Math.min(state.focusIndexInView, items.length - 1));
+        items[state.focusIndexInView].classList.add("focused");
+      }
+    }
+
+    function openDetails(row, item) {
+      state.selectedRow = row;
+      state.selectedItem = item;
+      document.getElementById("details-img").src = item.thumb || CONFIG.radioImg;
+      document.getElementById("details-title").textContent = item.title;
+      document.getElementById("details-desc").textContent = item.description;
+      document.getElementById("details-primary-btn").textContent =
+        (item.title.toLowerCase() === "series") ? "Episodes" : "Play";
+      switchView("details");
+    }
+
+    async function startRadio() {
+      const session = ++mediaSessionId;
+      stopAllMedia(true, false);
+      closeVideoOverlay();
+      state.prevViewBeforeMedia = "grid";
+      switchView("radio");
+
+      audioEl.muted = false;
+      audioEl.volume = 1;
+      document.getElementById("radio-mute-btn").textContent = "Mute";
+      document.getElementById("radio-status").textContent = "Connecting to Live Radio...";
+
+      fetchRadioNowPlaying();
+      if (audioEl.src !== CONFIG.radioStream) {
+        audioEl.src = CONFIG.radioStream;
+      }
+
+      try {
+        await audioEl.play();
+        if (session !== mediaSessionId) return;
+        document.getElementById("radio-status").textContent = getRadioStatusLabel("Live");
+        document.getElementById("radio-pause-btn").textContent = "Pause";
+      } catch (err) {
+        if (session !== mediaSessionId) return;
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        console.warn("Radio play error:", err);
+        document.getElementById("radio-status").textContent = "Press Play/OK to start stream";
+        document.getElementById("radio-pause-btn").textContent = "Play";
+      }
+    }
+
+    async function startSermonAudio(item) {
+      const session = ++mediaSessionId;
+      stopAllMedia(true, false);
+      closeVideoOverlay();
+      state.selectedItem = item;
+      document.getElementById("sermon-title").textContent = item.title;
+      document.getElementById("sermon-img").src = item.thumb || CONFIG.radioImg;
+      document.getElementById("sermon-pause-btn").textContent = "Pause";
+      document.getElementById("sermon-status").textContent = "Loading audio...";
+      audioEl.muted = false;
+      audioEl.volume = 1;
+      document.getElementById("sermon-mute-btn").textContent = "Mute";
+      switchView("sermon");
+
+      if (audioEl.src !== item.url) {
+        audioEl.src = item.url;
+      }
+      try {
+        audioEl.currentTime = 0;
+      } catch (_) {}
+
+      try {
+        await audioEl.play();
+        if (session !== mediaSessionId) return;
+        document.getElementById("sermon-status").textContent =
+          `Playing \u2022 ${formatClock(audioEl.currentTime)}`;
+        document.getElementById("sermon-pause-btn").textContent = "Pause";
+      } catch (err) {
+        if (session !== mediaSessionId) return;
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        console.warn("Sermon audio play error:", err);
+        document.getElementById("sermon-status").textContent = "Press Play to start audio";
+        document.getElementById("sermon-pause-btn").textContent = "Play";
+      }
+    }
+
+    function formatClock(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const s = Math.floor(sec);
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${mins}:${rem < 10 ? "0" : ""}${rem}`;
+    }
+
+    function updateVideoHudStatus() {
+      if (state.currentView !== "video" || !state.activeVideoItem) return;
+      if (state.activeVideoItem.isLive) {
+        setVideoSubtext("LIVE \u2022 OK: Play/Pause \u2022 Back: Exit");
+        return;
+      }
+      const cur = formatClock(videoEl.currentTime);
+      const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0
+        ? ` / ${formatClock(videoEl.duration)}`
+        : "";
+      setVideoSubtext(`${cur}${dur} \u2022 OK: Play/Pause \u2022 Left/Right: \u00b115s \u2022 Back: Exit`);
+    }
+
+    audioEl.addEventListener("playing", () => {
+      if (state.currentView === "radio") {
+        document.getElementById("radio-status").textContent = getRadioStatusLabel("Live");
+        document.getElementById("radio-pause-btn").textContent = "Pause";
+      } else if (state.currentView === "sermon") {
+        document.getElementById("sermon-status").textContent =
+          `Playing \u2022 ${formatClock(audioEl.currentTime)}`;
+        document.getElementById("sermon-pause-btn").textContent = "Pause";
+      }
+    });
+
+    audioEl.addEventListener("waiting", () => {
+      if (state.currentView === "radio" && !audioEl.paused) {
+        document.getElementById("radio-status").textContent = "Buffering Live Radio...";
+      } else if (state.currentView === "sermon" && !audioEl.paused) {
+        document.getElementById("sermon-status").textContent = "Buffering audio...";
+      }
+    });
+
+    audioEl.addEventListener("error", () => {
+      const mediaErr = audioEl.error;
+      console.warn("Audio element error:", mediaErr ? mediaErr.code : "unknown");
+      if (state.currentView === "radio") {
+        document.getElementById("radio-status").textContent = "Stream interrupted — press Go Live or Play";
+      } else if (state.currentView === "sermon") {
+        document.getElementById("sermon-status").textContent = "Audio error — press Play to retry";
+      }
+    });
+
+    videoEl.addEventListener("error", () => {
+      const mediaErr = videoEl.error;
+      console.warn("Video element error:", mediaErr ? mediaErr.code : "unknown");
+      if (state.currentView === "video") {
+        setVideoSubtext("Playback error \u2022 Press Play/OK to retry or Back to exit");
+        showVideoHud(false);
+      }
+    });
+
+    videoEl.addEventListener("waiting", () => {
+      if (state.currentView === "video") {
+        setVideoSubtext("Buffering...");
+        showVideoHud(false);
+      }
+    });
+
+    videoEl.addEventListener("playing", () => {
+      if (state.currentView === "video") {
+        document.getElementById("vid-play").textContent = "Pause";
+        updateVideoHudStatus();
+        showVideoHud(true);
+      }
+    });
+
+    videoEl.addEventListener("timeupdate", () => {
+      if (state.currentView === "video" && !videoEl.paused) {
+        updateVideoHudStatus();
+      }
+    });
+
+    videoEl.addEventListener("pause", () => {
+      if (state.currentView === "video") {
+        document.getElementById("vid-play").textContent = "Play";
+        updateVideoHudStatus();
+        showVideoHud(false);
+      }
+    });
+
+    videoEl.addEventListener("play", () => {
+      if (state.currentView === "video") {
+        document.getElementById("vid-play").textContent = "Pause";
+        updateVideoHudStatus();
+        showVideoHud(true);
+      }
+    });
+
+    audioEl.addEventListener("timeupdate", () => {
+      if (state.currentView === "sermon") {
+        const prefix = audioEl.paused ? "Paused" : "Playing";
+        document.getElementById("sermon-status").textContent =
+          `${prefix} \u2022 ${formatClock(audioEl.currentTime)}`;
+      }
+    });
+
+    audioEl.addEventListener("ended", () => {
+      if (state.currentView === "sermon" && state.autoPlayNext && state.selectedRow) {
+        const idx = state.selectedRow.items.indexOf(state.selectedItem);
+        const nextItem = state.selectedRow.items[idx + 1];
+        if (nextItem) {
+          showToast("Auto-playing next sermon...");
+          startSermonAudio(nextItem);
+        }
+      }
+    });
+
+    function startVideoPlayer(item) {
+      stopAllMedia(false, true);
+      state.activeVideoItem = item;
+      state.prevViewBeforeMedia = state.currentView;
+      document.getElementById("video-title").textContent = item.title;
+      setVideoSubtext("Loading stream...");
+      videoOverlay.classList.add("active");
+      state.currentView = "video";
+      state.focusIndexInView = 1;
+      applyViewFocus();
+      showVideoHud(true);
+
+      videoEl.muted = false;
+      videoEl.volume = 1;
+
+      if (item.format === "hls" && window.Hls && window.Hls.isSupported()) {
+        const hls = new window.Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          backBufferLength: 30
+        });
+        hls.loadSource(item.url);
+        hls.attachMedia(videoEl);
+        hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          videoEl.play().catch((err) => {
+            if (err && err.name === "AbortError") return;
+            console.warn("HLS video play error:", err);
+            setVideoSubtext("Press Play/OK to start video");
+            showVideoHud(false);
+          });
+        });
+        hls.on(window.Hls.Events.ERROR, (_evt, data) => {
+          console.warn("HLS error:", data.type, data.details, data.fatal);
+          if (data.fatal) {
+            if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+              hls.startLoad();
+            } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              hls.destroy();
+              state.hlsInstance = null;
+              setVideoSubtext("Stream unavailable \u2022 Press Back to exit");
+              showVideoHud(false);
+            }
+          }
+        });
+        state.hlsInstance = hls;
+      } else {
+        videoEl.src = item.url;
+        videoEl.play().catch((err) => {
+          if (err && err.name === "AbortError") return;
+          console.warn("MP4 video play error:", err);
+          setVideoSubtext("Press Play/OK to start video");
+          showVideoHud(false);
+        });
+      }
+      document.getElementById("vid-play").textContent = "Pause";
+    }
+
+    function closeVideoOverlay() {
+      if (!videoOverlay.classList.contains("active")) return;
+      clearTimeout(hudHideTimer);
+      stopAllMedia(true, false);
+      videoOverlay.classList.remove("active");
+      switchView(state.prevViewBeforeMedia || "grid");
+    }
+
+    function activateItem(item) {
+      if (!item) return;
+      if (item.kind === "radio") {
+        startRadio();
+      } else if (item.kind === "video") {
+        startVideoPlayer(item);
+      } else {
+        startSermonAudio(item);
+      }
+    }
+
+    // Button Event Handlers
+    document.getElementById("details-primary-btn").addEventListener("click", () => {
+      if (!state.selectedItem) return;
+      if (state.selectedItem.title.toLowerCase() === "series") {
+        openEpisodesModal(state.selectedItem);
+      } else {
+        activateItem(state.selectedItem);
+      }
+    });
+
+    document.getElementById("details-back-btn").addEventListener("click", () => {
+      switchView("grid");
+    });
+
+    document.getElementById("radio-pause-btn").addEventListener("click", () => {
+      if (audioEl.paused) {
+        if (!audioEl.src) {
+          audioEl.src = CONFIG.radioStream;
+        }
+        audioEl.play().catch((err) => {
+          if (err && err.name === "AbortError") return;
+          console.warn("Radio resume error:", err);
+        });
+        document.getElementById("radio-pause-btn").textContent = "Pause";
+        document.getElementById("radio-status").textContent = getRadioStatusLabel("Live");
+      } else {
+        mediaSessionId++;
+        audioEl.pause();
+        document.getElementById("radio-pause-btn").textContent = "Play";
+        document.getElementById("radio-status").textContent = getRadioStatusLabel("Paused");
+      }
+    });
+
+    document.getElementById("radio-live-btn").addEventListener("click", () => {
+      const session = ++mediaSessionId;
+      audioEl.pause();
+      audioEl.removeAttribute("src");
+      audioEl.load();
+      audioEl.src = CONFIG.radioStream;
+      document.getElementById("radio-status").textContent = "Reconnecting to Live Stream...";
+      fetchRadioNowPlaying();
+      audioEl.play().then(() => {
+        if (session !== mediaSessionId) return;
+        document.getElementById("radio-pause-btn").textContent = "Pause";
+        document.getElementById("radio-status").textContent = getRadioStatusLabel("Live");
+        showToast("Jumped to Live Stream");
+      }).catch((err) => {
+        if (session !== mediaSessionId || (err && err.name === "AbortError")) return;
+        console.warn("Radio live reconnect error:", err);
+      });
+    });
+
+    document.getElementById("radio-mute-btn").addEventListener("click", () => {
+      audioEl.muted = !audioEl.muted;
+      document.getElementById("radio-mute-btn").textContent = audioEl.muted ? "Unmute" : "Mute";
+    });
+
+    document.getElementById("sermon-rew-btn").addEventListener("click", () => {
+      audioEl.currentTime = Math.max(0, audioEl.currentTime - 15);
+    });
+
+    document.getElementById("sermon-ff-btn").addEventListener("click", () => {
+      audioEl.currentTime = audioEl.currentTime + 15;
+    });
+
+    document.getElementById("sermon-pause-btn").addEventListener("click", () => {
+      if (audioEl.paused) {
+        audioEl.play().catch((err) => {
+          if (err && err.name === "AbortError") return;
+          console.warn("Sermon resume error:", err);
+        });
+        document.getElementById("sermon-pause-btn").textContent = "Pause";
+      } else {
+        mediaSessionId++;
+        audioEl.pause();
+        document.getElementById("sermon-pause-btn").textContent = "Play";
+      }
+    });
+
+    document.getElementById("sermon-mute-btn").addEventListener("click", () => {
+      audioEl.muted = !audioEl.muted;
+      document.getElementById("sermon-mute-btn").textContent = audioEl.muted ? "Unmute" : "Mute";
+    });
+
+    document.getElementById("vid-rew").addEventListener("click", () => {
+      if (state.activeVideoItem && state.activeVideoItem.isLive) {
+        showToast("Seeking disabled on live stream");
+        showVideoHud(true);
+        return;
+      }
+      videoEl.currentTime = Math.max(0, videoEl.currentTime - 15);
+      updateVideoHudStatus();
+      showVideoHud(true);
+    });
+    document.getElementById("vid-ff").addEventListener("click", () => {
+      if (state.activeVideoItem && state.activeVideoItem.isLive) {
+        showToast("Seeking disabled on live stream");
+        showVideoHud(true);
+        return;
+      }
+      const maxTime = Number.isFinite(videoEl.duration) && videoEl.duration > 0
+        ? Math.max(0, videoEl.duration - 1)
+        : videoEl.currentTime + 15;
+      videoEl.currentTime = Math.min(maxTime, videoEl.currentTime + 15);
+      updateVideoHudStatus();
+      showVideoHud(true);
+    });
+    document.getElementById("vid-play").addEventListener("click", () => {
+      if (videoEl.paused) {
+        if (state.activeVideoItem && state.activeVideoItem.isLive && state.hlsInstance) {
+          state.hlsInstance.startLoad();
+        }
+        videoEl.play().catch((err) => {
+          if (err && err.name === "AbortError") return;
+          console.warn("Video resume error:", err);
+          setVideoSubtext("Unable to play stream \u2022 Press Back to exit");
+          showVideoHud(false);
+        });
+        document.getElementById("vid-play").textContent = "Pause";
+        showVideoHud(true);
+      } else {
+        videoEl.pause();
+        document.getElementById("vid-play").textContent = "Play";
+        showVideoHud(false);
+      }
+    });
+
+    // Modal Dialogs (Settings & Episodes)
+    let modalFocusIdx = 0;
+    function getModalButtons() {
+      return [...document.querySelectorAll("#dialog-actions button")];
+    }
+
+    function updateModalFocus() {
+      const btns = getModalButtons();
+      btns.forEach((b) => b.classList.remove("focused"));
+      if (btns.length > 0) {
+        modalFocusIdx = Math.max(0, Math.min(modalFocusIdx, btns.length - 1));
+        btns[modalFocusIdx].classList.add("focused");
+      }
+    }
+
+    function openSettingsModal() {
+      state.modalOpen = true;
+      state.modalType = "settings";
+      document.getElementById("dialog-title").textContent = "Channel Settings";
+      document.getElementById("dialog-msg").textContent =
+        `Auto-Play Next Sermon: ${state.autoPlayNext ? "ON" : "OFF"}\nSelect 'Refresh Sermons & Live Stream' to check for new broadcasts.`;
+
+      const actions = document.getElementById("dialog-actions");
+      actions.innerHTML = "";
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.className = "roku-btn";
+      toggleBtn.textContent = state.autoPlayNext ? "Turn Auto-Play OFF" : "Turn Auto-Play ON";
+      toggleBtn.onclick = () => {
+        state.autoPlayNext = !state.autoPlayNext;
+        localStorage.setItem("ccff_autoplay", String(state.autoPlayNext));
+        closeModal();
+        showToast(`Auto-Play Next Sermon: ${state.autoPlayNext ? "ON" : "OFF"}`);
+      };
+
+      const refreshBtn = document.createElement("button");
+      refreshBtn.className = "roku-btn";
+      refreshBtn.textContent = "Refresh Sermons & Live Stream";
+      refreshBtn.onclick = () => {
+        closeModal();
+        loadGridFeed();
+      };
+
+      const closeBtn = document.createElement("button");
+      closeBtn.className = "roku-btn";
+      closeBtn.textContent = "Close";
+      closeBtn.onclick = closeModal;
+
+      actions.appendChild(toggleBtn);
+      actions.appendChild(refreshBtn);
+      actions.appendChild(closeBtn);
+
+      document.getElementById("modal-backdrop").classList.add("active");
+      modalFocusIdx = 0;
+      updateModalFocus();
+    }
+
+    function openEpisodesModal(item) {
+      state.modalOpen = true;
+      state.modalType = "episodes";
+      document.getElementById("dialog-title").textContent = item.title;
+      document.getElementById("dialog-msg").textContent = "Select an episode or stream to play.";
+
+      const actions = document.getElementById("dialog-actions");
+      actions.innerHTML = "";
+
+      const list = (state.selectedRow && state.selectedRow.items.length) ? state.selectedRow.items : [item];
+      list.forEach((ep) => {
+        const btn = document.createElement("button");
+        btn.className = "roku-btn";
+        btn.textContent = ep.title;
+        btn.onclick = () => {
+          closeModal();
+          activateItem(ep);
+        };
+        actions.appendChild(btn);
+      });
+
+      const closeBtn = document.createElement("button");
+      closeBtn.className = "roku-btn";
+      closeBtn.textContent = "Close";
+      closeBtn.onclick = closeModal;
+      actions.appendChild(closeBtn);
+
+      document.getElementById("modal-backdrop").classList.add("active");
+      modalFocusIdx = 0;
+      updateModalFocus();
+    }
+
+    function closeModal() {
+      state.modalOpen = false;
+      state.modalType = null;
+      document.getElementById("modal-backdrop").classList.remove("active");
+      applyViewFocus();
+    }
+
+    // Register Tizen TV media keys if running on Samsung Tizen
+    if (window.tizen && window.tizen.tvinputdevice) {
+      try {
+        ["MediaPlay", "MediaPause", "MediaPlayPause", "MediaStop", "MediaFastForward", "MediaRewind"].forEach((k) => {
+          window.tizen.tvinputdevice.registerKey(k);
+        });
+      } catch (_) {}
+    }
+
+    function handleBackNavigation() {
+      if (state.modalOpen) {
+        closeModal();
+        return;
+      }
+      if (state.currentView === "video") {
+        closeVideoOverlay();
+        return;
+      }
+      if (state.currentView === "details") {
+        switchView("grid");
+        return;
+      }
+      if (state.currentView === "radio" || state.currentView === "sermon") {
+        stopAllMedia(true, true);
+        switchView("grid");
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const code = e.keyCode;
+      const key = e.key;
+
+      if (state.currentView === "video" && !state.modalOpen) {
+        showVideoHud(!videoEl.paused);
+      }
+
+      // '*' shortcut for Channel Settings (matches Roku prompt)
+      if (key === "*" || (e.shiftKey && code === 56)) {
+        e.preventDefault();
+        if (state.modalOpen && state.modalType === "settings") closeModal();
+        else openSettingsModal();
+        return;
+      }
+
+      // Back keys: Tizen (10009), webOS (461), Escape (27), Browser Back (8)
+      if (code === 10009 || code === 461 || code === 27) {
+        e.preventDefault();
+        handleBackNavigation();
+        return;
+      }
+
+      // Media hardware keys
+      if (key === "MediaPlay" || key === "MediaPause" || key === "MediaPlayPause") {
+        e.preventDefault();
+        const activeMedia = state.currentView === "video" ? videoEl : audioEl;
+        if (activeMedia.paused) {
+          activeMedia.play().catch((err) => {
+            if (err && err.name === "AbortError") return;
+            console.warn("Media key play error:", err);
+          });
+        } else {
+          mediaSessionId++;
+          activeMedia.pause();
+        }
+        return;
+      }
+
+      if (state.modalOpen) {
+        const btns = getModalButtons();
+        if (code === 40 || code === 39) {
+          e.preventDefault();
+          modalFocusIdx = (modalFocusIdx + 1) % btns.length;
+          updateModalFocus();
+        } else if (code === 38 || code === 37) {
+          e.preventDefault();
+          modalFocusIdx = (modalFocusIdx - 1 + btns.length) % btns.length;
+          updateModalFocus();
+        } else if (code === 13) {
+          e.preventDefault();
+          btns[modalFocusIdx]?.click();
+        }
+        return;
+      }
+
+      if (state.currentView === "grid") {
+        if (code === 39) { // Right
+          e.preventDefault();
+          const row = state.rows[state.rowIndex];
+          if (row && state.colIndex < row.items.length - 1) {
+            state.colIndex++;
+            updateGridFocus();
+          }
+        } else if (code === 37) { // Left
+          e.preventDefault();
+          if (state.colIndex > 0) {
+            state.colIndex--;
+            updateGridFocus();
+          }
+        } else if (code === 40) { // Down
+          e.preventDefault();
+          if (state.rowIndex < state.rows.length - 1) {
+            state.rowIndex++;
+            state.colIndex = 0;
+            updateGridFocus();
+          }
+        } else if (code === 38) { // Up
+          e.preventDefault();
+          if (state.rowIndex > 0) {
+            state.rowIndex--;
+            state.colIndex = 0;
+            updateGridFocus();
+          }
+        } else if (code === 13) { // OK / Enter
+          e.preventDefault();
+          const row = state.rows[state.rowIndex];
+          const item = row && row.items[state.colIndex];
+          if (item) openDetails(row, item);
+        }
+        return;
+      }
+
+      const items = getViewFocusables(state.currentView);
+      if (code === 39 || code === 40) {
+        e.preventDefault();
+        state.focusIndexInView = (state.focusIndexInView + 1) % items.length;
+        applyViewFocus();
+      } else if (code === 37 || code === 38) {
+        e.preventDefault();
+        state.focusIndexInView = (state.focusIndexInView - 1 + items.length) % items.length;
+        applyViewFocus();
+      } else if (code === 13) {
+        e.preventDefault();
+        items[state.focusIndexInView]?.click();
+      }
+    });
+
+    loadGridFeed();
+  </script>
+</body>
+</html>
