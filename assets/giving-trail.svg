@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 320">
+  <defs>
+    <mask id="map-folds">
+      <rect width="340" height="320" fill="#fff"/>
+      <path fill="#000" d="m149 36 4 224 74 26-6-216-72-34Zm-108 30 7 207 75-25-4-220-78 38Zm204-6 8 220 66-25-9-198-65 3Z"/>
+    </mask>
+  </defs>
+  <path fill="#fff" mask="url(#map-folds)" d="M18 49 152 9l69 35 99-27 12 226-111 43-72-26-119 39L18 49Z"/>
+  <path fill="#fff" fill-rule="evenodd" d="M260 91c-48 0-78 35-78 78 0 57 78 133 78 133s78-76 78-133c0-43-30-78-78-78Zm0 48a30 30 0 1 0 0 60 30 30 0 0 0 0-60Z"/>
+</svg>

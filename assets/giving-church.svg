@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280">
+  <defs>
+    <mask id="church-windows">
+      <rect width="240" height="280" fill="#fff"/>
+      <path fill="#000" d="M55 171h25v42H55zm105 0h25v42h-25zm-46 69v-47a26 26 0 0 1 52 0v47zM111 101h18v29h-18z"/>
+    </mask>
+  </defs>
+  <path fill="#fff" d="M111 6h18v25h24v18h-24v29l17 11v25l79 44v17H15v-17l79-44V89l17-11V49H87V31h24V6Zm-29 91v40l-52 29h180l-52-29V97l-38-26-38 26Zm-42 76v81h160v-81l-80-44-80 44Z" mask="url(#church-windows)"/>
+</svg>
