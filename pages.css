@@ -233,7 +233,7 @@ body {
 .giving-card {
   position: relative;
   display: flex;
-  min-height: 290px;
+  min-height: 315px;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
@@ -242,17 +242,34 @@ body {
   box-shadow: 0 12px 24px rgb(0 0 0 / 20%);
 }
 
-.giving-card::before {
+.giving-mark {
   position: absolute;
   z-index: -1;
-  top: -42px;
-  right: 5px;
-  color: rgb(255 255 255 / 15%);
-  content: attr(data-mark);
-  font-size: 230px;
-  font-weight: 900;
-  line-height: 1;
-  transform: rotate(-12deg);
+  top: 50%;
+  right: 5%;
+  width: min(72%, 350px);
+  height: 110%;
+  object-fit: contain;
+  opacity: 0.24;
+  pointer-events: none;
+  transform: translateY(-55%);
+}
+
+.giving-card[data-tone="green"] .giving-mark {
+  right: 23%;
+}
+
+.giving-card[data-tone="lavender"] .giving-mark {
+  right: 25%;
+}
+
+.giving-card[data-tone="cyan"] .giving-mark {
+  right: 12%;
+}
+
+.giving-card:last-child .giving-mark {
+  right: 40%;
+  width: min(30%, 300px);
 }
 
 .giving-card[data-tone="blue"] {
@@ -261,28 +278,27 @@ body {
 }
 
 .giving-card[data-tone="green"] {
-  background: #567461;
-  color: #fff;
+  background: #37d89a;
+  color: #17423b;
 }
 
 .giving-card[data-tone="lavender"] {
-  background: #948cb6;
+  background: #9992bf;
   color: #fff;
 }
 
-.giving-card[data-tone="lime"] {
-  background: #d4ec8c;
-  color: #263328;
-}
-
 .giving-card[data-tone="cyan"] {
-  background: #42d0d4;
+  background: #50dadd;
   color: #173b43;
 }
 
-.giving-card[data-tone="coral"] {
-  background: #e98278;
-  color: #442e2b;
+.giving-card[data-tone="gold"] {
+  background: #dfb51b;
+  color: #3f3824;
+}
+
+.giving-card:last-child {
+  grid-column: 1 / -1;
 }
 
 .giving-card h2 {
@@ -309,6 +325,11 @@ body {
   font-weight: 800;
   text-align: right;
   text-decoration: none;
+}
+
+.giving-card:first-child .giving-action {
+  justify-content: space-between;
+  text-align: left;
 }
 
 .giving-action:hover:not([aria-disabled="true"]) {
@@ -388,6 +409,15 @@ body {
 
   .giving-card {
     min-height: 220px;
+  }
+
+  .giving-card:last-child {
+    grid-column: auto;
+  }
+
+  .giving-card:last-child .giving-mark {
+    right: 5%;
+    width: min(62%, 220px);
   }
 
   .giving-heading {
