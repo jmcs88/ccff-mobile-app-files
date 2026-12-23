@@ -17,6 +17,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   background: var(--paper);
   color: var(--ink);
   font-family: "Segoe UI", Arial, sans-serif;
@@ -75,6 +77,9 @@ body {
 }
 
 .page-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   padding: 11px 15px;
   border-radius: 5px;
   color: var(--ink);
@@ -126,6 +131,7 @@ body {
   border-top: 2px solid #cbd6df;
   font-size: 18px;
   line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .bulletin-content h2,
@@ -133,6 +139,10 @@ body {
   margin: 1.65em 0 0.45em;
   color: var(--navy);
   line-height: 1.25;
+}
+
+.bulletin-content > :first-child {
+  margin-top: 0;
 }
 
 .bulletin-content h2 {
@@ -322,6 +332,15 @@ body {
 }
 
 @media (max-width: 900px) {
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .page-nav {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
   .giving-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -352,8 +371,9 @@ body {
   }
 
   .page-nav a {
+    min-height: 44px;
     padding: 9px 12px;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   .page-main,
@@ -367,7 +387,46 @@ body {
   }
 
   .giving-card {
-    min-height: 250px;
+    min-height: 220px;
+  }
+
+  .giving-heading {
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .giving-heading p {
+    font-size: 16px;
+  }
+
+  .giving-card h2 {
+    padding: 26px 22px 20px;
+  }
+
+  .giving-action {
+    min-height: 56px;
+    gap: 8px;
+    padding: 10px 20px;
+    font-size: 16px;
+    text-align: left;
+  }
+
+  .giving-arrow {
+    flex: none;
+  }
+
+  .bulletin-content {
+    margin-top: 30px;
+    padding-top: 22px;
+    font-size: 17px;
+  }
+
+  .bulletin-content h2 {
+    font-size: 25px;
+  }
+
+  .bulletin-content h3 {
+    font-size: 20px;
   }
 }
 
