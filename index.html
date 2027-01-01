@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143b5c" />
   <title>Calvary Chapel Fergus Falls</title>
+  <link rel="stylesheet" href="pages.css" />
+  <script src="site.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     /* Roku SceneGraph Light Slate & Navy Focus Palette */
@@ -24,14 +26,14 @@
 
     * {
       box-sizing: border-box;
-      user-select: none;
     }
 
     html, body {
       margin: 0;
       padding: 0;
-      width: 100vw;
+      width: 100%;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background-color: var(--bg-canvas);
       color: var(--text-primary);
@@ -1163,6 +1165,64 @@
         .replace(/&ndash;|&mdash;|&#8211;|&#8212;/g, "-");
     }
 
+    function resolveThumbUrl(rawUrl) {
+      if (rawUrl == null) return "";
+      if (typeof rawUrl === "object") {
+        rawUrl = rawUrl.url || rawUrl.href || rawUrl.src || "";
+      }
+      let url = cleanHtmlEntities(String(rawUrl)).trim();
+      if (!url) return "";
+      if (url.startsWith("//")) url = "https:" + url;
+      if (/^https?:\/\//i.test(url)) return url;
+      return "";
+    }
+
+    function getXmlThumb(container, names) {
+      if (!container) return "";
+      const wanted = new Set(names.map((name) => name.toLowerCase()));
+      for (const node of container.getElementsByTagName("*")) {
+        const localName = (node.localName || node.nodeName || "").toLowerCase().split(":").pop();
+        if (!wanted.has(localName) && !wanted.has((node.nodeName || "").toLowerCase())) continue;
+
+        const href = node.getAttribute("href") || node.getAttribute("url") ||
+          node.getAttribute("src") || node.getAttribute("resource");
+        const resolved = resolveThumbUrl(href);
+        if (resolved) return resolved;
+
+        if (localName === "image") {
+          const urlNode = [...node.getElementsByTagName("*")]
+            .find((child) => (child.localName || child.nodeName || "").toLowerCase().split(":").pop() === "url");
+          const resolvedUrl = resolveThumbUrl(urlNode?.textContent);
+          if (resolvedUrl) return resolvedUrl;
+        }
+      }
+      return "";
+    }
+
+    function getRumbleThumb(js) {
+      if (!js || typeof js !== "object") return "";
+      for (const key of ["i", "thumbnail", "thumb", "poster", "image", "img"]) {
+        const resolved = resolveThumbUrl(js[key]);
+        if (resolved) return resolved;
+      }
+      if (js.ua && typeof js.ua === "object") {
+        for (const key of ["thumbnail", "thumb", "poster", "image", "img"]) {
+          const resolved = resolveThumbUrl(js.ua[key]);
+          if (resolved) return resolved;
+        }
+      }
+      return "";
+    }
+
+    function setThumbWithFallback(img, url) {
+      if (!img) return;
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = CONFIG.radioImg;
+      };
+      img.src = resolveThumbUrl(url) || CONFIG.radioImg;
+    }
+
     function matchBibleBook(rawTitle) {
       let t = String(rawTitle || "").toLowerCase();
       t = t.replace(/\b(1st|i)\b/g, "1")
@@ -1246,7 +1306,7 @@
         format: fmt,
         kind: "video",
         isLive,
-        thumb: js.i || CONFIG.radioImg
+        thumb: getRumbleThumb(js) || CONFIG.radioImg
       };
     }
 
@@ -1256,15 +1316,8 @@
       const doc = new DOMParser().parseFromString(xmlStr, "text/xml");
       if (!doc || doc.querySelector("parsererror")) return [];
 
-      let cover = CONFIG.radioImg;
-      const itunesCover = doc.querySelector("channel > image[href], channel > \\:image[href]") ||
-        [...doc.getElementsByTagName("itunes:image")].find((n) => n.parentNode && n.parentNode.nodeName === "channel");
-      if (itunesCover && itunesCover.getAttribute("href")) {
-        cover = itunesCover.getAttribute("href");
-      } else {
-        const imgUrl = doc.querySelector("channel > image > url")?.textContent?.trim();
-        if (imgUrl) cover = imgUrl;
-      }
+      const channel = doc.querySelector("channel") || doc.documentElement;
+      let cover = getXmlThumb(channel, ["image", "itunes:image"]) || CONFIG.radioImg;
 
       const items = [...doc.querySelectorAll("channel > item")].slice(0, 50);
       const list = [];
@@ -1280,14 +1333,7 @@
         const desc = cleanHtmlEntities(rawDesc.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
         if (!desc) continue;
 
-        let thumb = "";
-        const epItunes = item.getElementsByTagName("itunes:image")[0];
-        if (epItunes && epItunes.getAttribute("href")) thumb = epItunes.getAttribute("href");
-        if (!thumb) {
-          const mt = item.getElementsByTagName("media:thumbnail")[0];
-          if (mt && mt.getAttribute("url")) thumb = mt.getAttribute("url");
-        }
-        if (!thumb) thumb = cover;
+        const thumb = getXmlThumb(item, ["image", "itunes:image", "thumbnail", "media:thumbnail"]) || cover;
 
         list.push({
           id: "podcast-audio-" + list.length,
@@ -1419,9 +1465,8 @@
           thumbWrap.className = "poster-thumb-wrap";
 
           const img = document.createElement("img");
-          img.src = item.thumb || CONFIG.radioImg;
           img.alt = item.title;
-          img.onerror = () => { img.src = CONFIG.radioImg; };
+          setThumbWithFallback(img, item.thumb);
 
           thumbWrap.appendChild(img);
 
@@ -1528,7 +1573,7 @@
     function openDetails(row, item) {
       state.selectedRow = row;
       state.selectedItem = item;
-      document.getElementById("details-img").src = item.thumb || CONFIG.radioImg;
+      setThumbWithFallback(document.getElementById("details-img"), item.thumb);
       document.getElementById("details-title").textContent = item.title;
       document.getElementById("details-desc").textContent = item.description;
       document.getElementById("details-primary-btn").textContent =
@@ -1575,7 +1620,7 @@
       closeVideoOverlay();
       state.selectedItem = item;
       document.getElementById("sermon-title").textContent = item.title;
-      document.getElementById("sermon-img").src = item.thumb || CONFIG.radioImg;
+      setThumbWithFallback(document.getElementById("sermon-img"), item.thumb);
       document.getElementById("sermon-pause-btn").textContent = "Pause";
       document.getElementById("sermon-status").textContent = "Loading audio...";
       audioEl.muted = false;
