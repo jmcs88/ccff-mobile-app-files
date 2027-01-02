@@ -994,7 +994,7 @@
       radioStream: "https://ny1.radio.primcast.com/4582/stream",
       radioStatsUrl: "https://sapircast.caster.fm:12380/status-json.xsl",
       radioImg: "https://ccfergusfalls.com/wp-content/uploads/2026/12/a2894021-6813-43ae-80ce-126ab3eda1d6jpg-picsart-backgroundremover-edited.webp",
-      workerUrl: "https://videoparser.joshua-t-molter.workers.dev",
+      videoRssUrl: "https://videorss.joshua-t-molter.workers.dev/",
       rssUrl: "https://rough-truth-4859.joshua-t-molter.workers.dev/",
       bibleBooks: [
         "Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","Judges","Ruth",
@@ -1217,21 +1217,6 @@
       return "";
     }
 
-    function getRumbleThumb(js) {
-      if (!js || typeof js !== "object") return "";
-      for (const key of ["i", "thumbnail", "thumb", "poster", "image", "img"]) {
-        const resolved = resolveThumbUrl(js[key]);
-        if (resolved) return resolved;
-      }
-      if (js.ua && typeof js.ua === "object") {
-        for (const key of ["thumbnail", "thumb", "poster", "image", "img"]) {
-          const resolved = resolveThumbUrl(js.ua[key]);
-          if (resolved) return resolved;
-        }
-      }
-      return "";
-    }
-
     function setThumbWithFallback(img, url) {
       if (!img) return;
       const candidates = [...new Set([
@@ -1288,55 +1273,92 @@
       }
     }
 
-    async function fetchRumbleEmbed(videoId, forceLive) {
-      const str = await fetchTextSafe(`https://rumble.com/embedJS/u3/?request=video&ver=2&v=${encodeURIComponent(videoId)}`);
-      if (!str) return null;
-      let js = null;
-      try { js = JSON.parse(str); } catch (_) { return null; }
-      if (!js || !js.ua) return null;
+    async function fetchVideoRss() {
+      const feedStr = await fetchTextSafe(CONFIG.videoRssUrl);
+      if (!feedStr) return [];
 
-      const isLive = Boolean(forceLive || js.live === 2 || js.live === 1);
-      let mediaUrl = "";
-      let fmt = "mp4";
+      const list = [];
+      let entries = [];
+      try {
+        const parsed = JSON.parse(feedStr);
+        entries = Array.isArray(parsed) ? parsed : (parsed.items || parsed.videos || parsed.feed || []);
+      } catch (_) {
+        const doc = new DOMParser().parseFromString(feedStr, "text/xml");
+        if (!doc || doc.querySelector("parsererror")) return [];
+        entries = [...doc.querySelectorAll("item"), ...doc.querySelectorAll("entry")];
+      }
 
-      if (isLive && js.ua.hls && js.ua.hls.auto && js.ua.hls.auto.url) {
-        mediaUrl = js.ua.hls.auto.url;
-        fmt = "hls";
-      } else if (js.ua.mp4 && typeof js.ua.mp4 === "object") {
-        let best = -1;
-        for (const k of Object.keys(js.ua.mp4)) {
-          const q = Number(k);
-          if (!Number.isNaN(q) && q >= best && js.ua.mp4[k] && js.ua.mp4[k].url) {
-            best = q;
-            mediaUrl = js.ua.mp4[k].url;
-          }
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const isXml = entry instanceof Element;
+
+        const title = cleanHtmlEntities(
+          isXml ? (entry.querySelector("title")?.textContent || "") : (entry.title || "")
+        ).trim();
+        if (!title) continue;
+
+        let mediaUrl = "";
+        let thumb = "";
+        let format = "mp4";
+        let isLive = false;
+
+        if (isXml) {
+          const enclosure = entry.querySelector("enclosure");
+          const mediaContent = [...entry.getElementsByTagName("*")].find((node) => {
+            const name = (node.localName || node.nodeName || "").toLowerCase().split(":").pop();
+            return name === "content" && /^(video|application)\/|\.m3u8/i.test(
+              (node.getAttribute("type") || "") + " " + (node.getAttribute("url") || "")
+            );
+          });
+          const candidates = [
+            enclosure?.getAttribute("url"),
+            entry.querySelector("link[rel='enclosure']")?.getAttribute("href"),
+            mediaContent?.getAttribute("url"),
+            entry.querySelector("link[href], link")?.getAttribute("href") ||
+              entry.querySelector("link[href], link")?.textContent
+          ];
+          mediaUrl = resolveThumbUrl(candidates.find((url) => {
+            const resolved = resolveThumbUrl(url);
+            return resolved && /\.(m3u8|mp4|m4v|webm)(?:$|[?#])/i.test(resolved);
+          }) || candidates.find((url) => resolveThumbUrl(url)));
+          thumb = getXmlThumb(entry, [
+            "image", "itunes:image", "thumbnail", "media:thumbnail", "content", "media:content",
+            "enclosure", "encoded", "content:encoded", "description"
+          ]);
+          const enclosureType = enclosure?.getAttribute("type") || "";
+          if (/m3u8/i.test(mediaUrl) || /mpegurl/i.test(enclosureType)) format = "hls";
+        } else {
+          const media = entry.mediaUrl || entry.url || entry.videoUrl || entry.streamUrl ||
+            entry.enclosure?.url || entry.media?.url;
+          mediaUrl = resolveThumbUrl(media);
+          thumb = resolveThumbUrl(
+            entry.thumbnail || entry.thumb || entry.image || entry.poster ||
+            entry.itunesImage || entry.media?.thumbnail
+          );
+          if (/m3u8/i.test(mediaUrl)) format = "hls";
+          isLive = Boolean(entry.isLive || entry.live);
         }
-      } else if (js.ua.hls && js.ua.hls.auto && js.ua.hls.auto.url) {
-        mediaUrl = js.ua.hls.auto.url;
-        fmt = "hls";
+
+        if (!mediaUrl) continue;
+        const rawDesc = isXml
+          ? (entry.querySelector("description, summary, content")?.textContent || "")
+          : (entry.description || entry.summary || entry.descriptionText || "");
+        const description = cleanHtmlEntities(
+          String(rawDesc).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+        ) || "Watch this message from Calvary Chapel Fergus Falls.";
+
+        list.push({
+          id: "video-rss-" + i,
+          title: isLive ? "LIVE: " + title : title,
+          description,
+          url: mediaUrl,
+          format,
+          kind: "video",
+          isLive,
+          thumb: thumb || CONFIG.radioImg
+        });
       }
-
-      if (!mediaUrl) return null;
-
-      let title = js.title ? cleanHtmlEntities(js.title) : "";
-      if (!title) return null;
-
-      let desc = "Watch this message from Calvary Chapel Fergus Falls.";
-      if (isLive) {
-        title = "LIVE: " + title;
-        desc = "Watch Calvary Chapel Fergus Falls live now.";
-      }
-
-      return {
-        id: videoId,
-        title,
-        description: desc,
-        url: mediaUrl,
-        format: fmt,
-        kind: "video",
-        isLive,
-        thumb: getRumbleThumb(js) || CONFIG.radioImg
-      };
+      return list.slice(0, 50);
     }
 
     async function fetchPodcastRss() {
@@ -1397,30 +1419,12 @@
         }]
       });
 
-      const workerStr = await fetchTextSafe(CONFIG.workerUrl);
-      if (workerStr) {
-        try {
-          const listData = JSON.parse(workerStr);
-          if (listData && typeof listData === "object") {
-            if (listData.live_id) {
-              const liveNode = await fetchRumbleEmbed(listData.live_id, true);
-              if (liveNode) {
-                rows.push({ title: "Live Broadcast", items: [liveNode] });
-              }
-            }
-            if (Array.isArray(listData.video_ids) && listData.video_ids.length > 0) {
-              const videoItems = [];
-              for (const vidId of listData.video_ids) {
-                if (!vidId) continue;
-                const vNode = await fetchRumbleEmbed(vidId, false);
-                if (vNode) videoItems.push(vNode);
-              }
-              if (videoItems.length > 0) {
-                rows.push({ title: "Latest Messages", items: videoItems });
-              }
-            }
-          }
-        } catch (_) {}
+      const videoItems = await fetchVideoRss();
+      if (videoItems.length > 0) {
+        const liveItems = videoItems.filter((item) => item.isLive);
+        const latestItems = videoItems.filter((item) => !item.isLive);
+        if (liveItems.length > 0) rows.push({ title: "Live Broadcast", items: liveItems });
+        if (latestItems.length > 0) rows.push({ title: "Latest Messages", items: latestItems });
       }
 
       const audioItems = await fetchPodcastRss();
