@@ -125,68 +125,20 @@ body {
   line-height: 1.65;
 }
 
-.bulletin-content {
-  max-width: 760px;
+.bulletin-pdf {
+  display: block;
+  max-width: 860px;
+  width: 100%;
+  height: 1200px;
   margin-top: 42px;
-  padding-top: 30px;
   border-top: 2px solid #cbd6df;
-  font-size: 18px;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-}
-
-.bulletin-content h2,
-.bulletin-content h3 {
-  margin: 1.65em 0 0.45em;
-  color: var(--navy);
-  line-height: 1.25;
-}
-
-.bulletin-content > :first-child {
-  margin-top: 0;
-}
-
-.bulletin-content h2 {
-  font-size: 28px;
-}
-
-.bulletin-content h3 {
-  font-size: 22px;
-}
-
-.bulletin-content p {
-  margin: 0 0 1.15em;
-}
-
-.bulletin-content ul,
-.bulletin-content ol {
-  margin: 0 0 1.25em;
-  padding-left: 1.4em;
-}
-
-.bulletin-content li {
-  padding-left: 0.25em;
-}
-
-.bulletin-content a {
-  color: #174f7a;
-  font-weight: 700;
-  text-underline-offset: 3px;
-}
-
-.bulletin-content code {
-  padding: 0.12em 0.35em;
-  border-radius: 3px;
-  background: #e4eaf0;
-  font-size: 0.9em;
+  background: #fff;
+  border: 1px solid #d7e0e7;
+  box-shadow: 0 8px 24px rgb(16 47 75 / 12%);
 }
 
 .bulletin-status {
   color: var(--muted);
-}
-
-.bulletin-status a {
-  color: #174f7a;
 }
 
 .giving-page {
@@ -442,18 +394,9 @@ body {
     flex: none;
   }
 
-  .bulletin-content {
+  .bulletin-pdf {
+    height: 1500px;
     margin-top: 30px;
-    padding-top: 22px;
-    font-size: 17px;
-  }
-
-  .bulletin-content h2 {
-    font-size: 25px;
-  }
-
-  .bulletin-content h3 {
-    font-size: 20px;
   }
 }
 

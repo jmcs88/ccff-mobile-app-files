@@ -27,97 +27,14 @@
   <main class="page-main">
     <h1 class="page-title">Church bulletin</h1>
     <p class="page-intro">Read the latest announcements and information from Calvary Chapel Fergus Falls.</p>
-    <article id="bulletin-content" class="bulletin-content" aria-live="polite">
-      <p class="bulletin-status">Loading bulletin…</p>
-    </article>
+    <object
+      class="bulletin-pdf"
+      data="pdf.pdf#toolbar=0&navpanes=0&scrollbar=0"
+      type="application/pdf"
+      aria-label="Church bulletin PDF"
+    >
+      <p class="bulletin-status">This browser cannot display the bulletin inline.</p>
+    </object>
   </main>
-
-  <script>
-    const target = document.getElementById("bulletin-content");
-
-    function escapeHtml(value) {
-      return value.replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      })[character]);
-    }
-
-    function renderInlineMarkdown(value) {
-      let text = escapeHtml(value);
-      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)/g,
-        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
-      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-      text = text.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-      return text;
-    }
-
-    function renderMarkdown(markdown) {
-      const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
-      const output = [];
-      let paragraph = [];
-      let listType = null;
-
-      function flushParagraph() {
-        if (paragraph.length) {
-          output.push(`<p>${paragraph.map(renderInlineMarkdown).join("<br>")}</p>`);
-          paragraph = [];
-        }
-      }
-
-      function closeList() {
-        if (listType) {
-          output.push(`</${listType}>`);
-          listType = null;
-        }
-      }
-
-      for (const line of lines) {
-        const heading = line.match(/^(#{1,3})\s+(.+)$/);
-        const bullet = line.match(/^\s*[-*]\s+(.+)$/);
-        const numbered = line.match(/^\s*\d+\.\s+(.+)$/);
-
-        if (!line.trim()) {
-          flushParagraph();
-          closeList();
-        } else if (heading) {
-          flushParagraph();
-          closeList();
-          const level = heading[1].length;
-          output.push(`<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`);
-        } else if (bullet || numbered) {
-          flushParagraph();
-          const nextListType = bullet ? "ul" : "ol";
-          if (listType !== nextListType) {
-            closeList();
-            output.push(`<${nextListType}>`);
-            listType = nextListType;
-          }
-          output.push(`<li>${renderInlineMarkdown((bullet || numbered)[1])}</li>`);
-        } else {
-          closeList();
-          paragraph.push(line);
-        }
-      }
-
-      flushParagraph();
-      closeList();
-      target.innerHTML = output.join("\n");
-    }
-
-    fetch("bulletin.md")
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.text();
-      })
-      .then(renderMarkdown)
-      .catch((error) => {
-        console.error("Could not load bulletin.md:", error);
-        target.innerHTML = '<p class="bulletin-status">The bulletin could not be loaded. Check that <code>bulletin.md</code> is available beside this page, then refresh.</p>';
-      });
-  </script>
 </body>
 </html>

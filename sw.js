@@ -1,4 +1,4 @@
-const CACHE_VERSION = "ccff-site-v1";
+const CACHE_VERSION = "ccff-site-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
 const FEED_CACHE = `${CACHE_VERSION}-feeds`;
@@ -10,7 +10,7 @@ const APP_FILES = [
   "./giving.html",
   "./pages.css",
   "./site.js",
-  "./bulletin.md",
+  "./pdf.pdf",
   "./logo.png",
   "./assets/giving-church.svg",
   "./assets/giving-phone.svg",
