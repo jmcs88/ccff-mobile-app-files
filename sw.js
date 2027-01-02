@@ -1,4 +1,4 @@
-const CACHE_VERSION = "ccff-site-v3";
+const CACHE_VERSION = "ccff-site-v4";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
 const FEED_CACHE = `${CACHE_VERSION}-feeds`;
@@ -10,6 +10,7 @@ const APP_FILES = [
   "./giving.html",
   "./pages.css",
   "./site.js",
+  "./bulletin.js",
   "./pdf.pdf",
   "./logo.png",
   "./assets/giving-church.svg",
@@ -22,6 +23,10 @@ const FEED_HOSTS = new Set([
   "rough-truth-4859.joshua-t-molter.workers.dev"
 ]);
 const HLS_SCRIPT_PATH = "/npm/hls.js@1.5.17/dist/hls.min.js";
+const PDFJS_PATHS = new Set([
+  "/npm/pdfjs-dist@4.10.38/build/pdf.mjs",
+  "/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs"
+]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -93,6 +98,11 @@ self.addEventListener("fetch", (event) => {
 
   if (url.hostname === "cdn.jsdelivr.net" && url.pathname === HLS_SCRIPT_PATH) {
     staleWhileRevalidate(event, SHELL_CACHE, true);
+    return;
+  }
+
+  if (url.hostname === "cdn.jsdelivr.net" && PDFJS_PATHS.has(url.pathname)) {
+    staleWhileRevalidate(event, SHELL_CACHE);
     return;
   }
 

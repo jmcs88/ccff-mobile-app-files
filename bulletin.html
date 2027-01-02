@@ -27,21 +27,10 @@
   <main class="page-main">
     <h1 class="page-title">Church bulletin</h1>
     <p class="page-intro">Read the latest announcements and information from Calvary Chapel Fergus Falls.</p>
-    <object
-      class="bulletin-pdf"
-      data="pdf.pdf#toolbar=0&navpanes=0"
-      type="application/pdf"
-      aria-label="Church bulletin PDF"
-    >
-      <iframe
-        src="pdf.pdf#toolbar=0&navpanes=0"
-        title="Church bulletin"
-      >
-        <p class="bulletin-status">
-          <a href="pdf.pdf">Open the latest church bulletin</a>
-        </p>
-      </iframe>
-    </object>
+    <article id="bulletin-content" class="bulletin-content" aria-label="Church bulletin" aria-live="polite">
+      <p class="bulletin-status">Loading bulletin…</p>
+    </article>
   </main>
+  <script type="module" src="bulletin.js"></script>
 </body>
 </html>
