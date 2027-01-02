@@ -1173,8 +1173,16 @@
       let url = cleanHtmlEntities(String(rawUrl)).trim();
       if (!url) return "";
       if (url.startsWith("//")) url = "https:" + url;
-      if (/^https?:\/\//i.test(url)) return url;
+      if (/^http:\/\//i.test(url)) url = "https://" + url.slice(7);
+      if (/^https:\/\//i.test(url)) return url;
       return "";
+    }
+
+    function getThumbFromMarkup(markup) {
+      if (!markup) return "";
+      const doc = new DOMParser().parseFromString(cleanHtmlEntities(String(markup)), "text/html");
+      const image = doc.querySelector("img[src], source[src], meta[property='og:image'][content]");
+      return resolveThumbUrl(image?.getAttribute("src") || image?.getAttribute("content"));
     }
 
     function getXmlThumb(container, names) {
@@ -1183,6 +1191,16 @@
       for (const node of container.getElementsByTagName("*")) {
         const localName = (node.localName || node.nodeName || "").toLowerCase().split(":").pop();
         if (!wanted.has(localName) && !wanted.has((node.nodeName || "").toLowerCase())) continue;
+
+        const type = (node.getAttribute("type") || "").toLowerCase();
+        const medium = (node.getAttribute("medium") || "").toLowerCase();
+        if (localName === "content" && medium !== "image" && !type.startsWith("image/")) continue;
+        if (localName === "enclosure" && !type.startsWith("image/")) continue;
+        if (localName === "description" || localName === "encoded") {
+          const markupThumb = getThumbFromMarkup(node.textContent);
+          if (markupThumb) return markupThumb;
+          continue;
+        }
 
         const href = node.getAttribute("href") || node.getAttribute("url") ||
           node.getAttribute("src") || node.getAttribute("resource");
@@ -1216,11 +1234,22 @@
 
     function setThumbWithFallback(img, url) {
       if (!img) return;
+      const candidates = [...new Set([
+        resolveThumbUrl(url),
+        resolveThumbUrl(CONFIG.radioImg),
+        new URL("logo.png", document.baseURI).href
+      ].filter(Boolean))];
+      let attempt = 0;
       img.onerror = () => {
-        img.onerror = null;
-        img.src = CONFIG.radioImg;
+        console.warn("Thumbnail failed to load:", img.currentSrc || img.src);
+        attempt += 1;
+        if (attempt < candidates.length) {
+          img.src = candidates[attempt];
+        } else {
+          img.onerror = null;
+        }
       };
-      img.src = resolveThumbUrl(url) || CONFIG.radioImg;
+      img.src = candidates[0];
     }
 
     function matchBibleBook(rawTitle) {
@@ -1317,7 +1346,7 @@
       if (!doc || doc.querySelector("parsererror")) return [];
 
       const channel = doc.querySelector("channel") || doc.documentElement;
-      let cover = getXmlThumb(channel, ["image", "itunes:image"]) || CONFIG.radioImg;
+      let cover = getXmlThumb(channel, ["image", "itunes:image", "encoded", "description"]) || CONFIG.radioImg;
 
       const items = [...doc.querySelectorAll("channel > item")].slice(0, 50);
       const list = [];
@@ -1333,7 +1362,10 @@
         const desc = cleanHtmlEntities(rawDesc.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
         if (!desc) continue;
 
-        const thumb = getXmlThumb(item, ["image", "itunes:image", "thumbnail", "media:thumbnail"]) || cover;
+        const thumb = getXmlThumb(item, [
+          "image", "itunes:image", "thumbnail", "media:thumbnail", "content", "media:content",
+          "enclosure", "encoded", "content:encoded", "description"
+        ]) || cover;
 
         list.push({
           id: "podcast-audio-" + list.length,
