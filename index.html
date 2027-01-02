@@ -867,6 +867,39 @@
         font-size: 16px;
       }
     }
+
+    @media (max-width: 900px) and (orientation: landscape) {
+      #video-el {
+        width: 100vw;
+        height: 100dvh;
+        max-width: 100vw;
+        max-height: 100dvh;
+      }
+
+      #video-hud {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+          max(16px, env(safe-area-inset-left));
+      }
+
+      #video-title {
+        font-size: 16px !important;
+      }
+
+      #video-sub {
+        font-size: 13px !important;
+      }
+
+      #video-overlay .roku-btn {
+        flex: 0 1 auto;
+        min-width: 64px;
+        min-height: 42px;
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1306,27 +1339,37 @@
           const enclosure = entry.querySelector("enclosure");
           const mediaContent = [...entry.getElementsByTagName("*")].find((node) => {
             const name = (node.localName || node.nodeName || "").toLowerCase().split(":").pop();
-            return name === "content" && /^(video|application)\/|\.m3u8/i.test(
-              (node.getAttribute("type") || "") + " " + (node.getAttribute("url") || "")
+            if (name !== "content") return false;
+            return isVideoFeedMedia(
+              node.getAttribute("url"),
+              node.getAttribute("type"),
+              node.getAttribute("medium")
             );
           });
           const candidates = [
-            enclosure?.getAttribute("url"),
-            entry.querySelector("link[rel='enclosure']")?.getAttribute("href"),
-            mediaContent?.getAttribute("url"),
-            entry.querySelector("link[href], link")?.getAttribute("href") ||
-              entry.querySelector("link[href], link")?.textContent
+            {
+              url: enclosure?.getAttribute("url"),
+              type: enclosure?.getAttribute("type")
+            },
+            {
+              url: entry.querySelector("link[rel='enclosure']")?.getAttribute("href"),
+              type: entry.querySelector("link[rel='enclosure']")?.getAttribute("type")
+            },
+            {
+              url: mediaContent?.getAttribute("url"),
+              type: mediaContent?.getAttribute("type"),
+              medium: mediaContent?.getAttribute("medium")
+            }
           ];
-          mediaUrl = resolveThumbUrl(candidates.find((url) => {
-            const resolved = resolveThumbUrl(url);
-            return resolved && /\.(m3u8|mp4|m4v|webm)(?:$|[?#])/i.test(resolved);
-          }) || candidates.find((url) => resolveThumbUrl(url)));
+          const media = candidates.find((candidate) =>
+            isVideoFeedMedia(candidate.url, candidate.type, candidate.medium)
+          );
+          mediaUrl = resolveThumbUrl(media?.url);
           thumb = getXmlThumb(entry, [
             "image", "itunes:image", "thumbnail", "media:thumbnail", "content", "media:content",
             "enclosure", "encoded", "content:encoded", "description"
           ]);
-          const enclosureType = enclosure?.getAttribute("type") || "";
-          if (/m3u8/i.test(mediaUrl) || /mpegurl/i.test(enclosureType)) format = "hls";
+          if (/m3u8/i.test(mediaUrl) || /mpegurl/i.test(media?.type || "")) format = "hls";
         } else {
           const media = entry.mediaUrl || entry.url || entry.videoUrl || entry.streamUrl ||
             entry.enclosure?.url || entry.media?.url;
@@ -1359,6 +1402,16 @@
         });
       }
       return list.slice(0, 50);
+    }
+
+    function isVideoFeedMedia(rawUrl, type = "", medium = "") {
+      const url = resolveThumbUrl(rawUrl);
+      if (/^audio\//i.test(type)) return false;
+      return Boolean(url) && (
+        /^(video\/|application\/(?:vnd\.apple\.mpegurl|x-mpegurl|mpegurl))/i.test(type) ||
+        /^video$/i.test(medium) ||
+        /\.(?:m3u8|mp4|m4v|webm)(?:$|[?#])/i.test(url)
+      );
     }
 
     async function fetchPodcastRss() {
