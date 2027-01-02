@@ -137,6 +137,13 @@ body {
   box-shadow: 0 8px 24px rgb(16 47 75 / 12%);
 }
 
+.bulletin-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 .bulletin-status {
   color: var(--muted);
 }

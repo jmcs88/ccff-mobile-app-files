@@ -1,4 +1,4 @@
-const CACHE_VERSION = "ccff-site-v2";
+const CACHE_VERSION = "ccff-site-v3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
 const FEED_CACHE = `${CACHE_VERSION}-feeds`;

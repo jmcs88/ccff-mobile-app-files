@@ -29,11 +29,18 @@
     <p class="page-intro">Read the latest announcements and information from Calvary Chapel Fergus Falls.</p>
     <object
       class="bulletin-pdf"
-      data="pdf.pdf#toolbar=0&navpanes=0&scrollbar=0"
+      data="pdf.pdf#toolbar=0&navpanes=0"
       type="application/pdf"
       aria-label="Church bulletin PDF"
     >
-      <p class="bulletin-status">This browser cannot display the bulletin inline.</p>
+      <iframe
+        src="pdf.pdf#toolbar=0&navpanes=0"
+        title="Church bulletin"
+      >
+        <p class="bulletin-status">
+          <a href="pdf.pdf">Open the latest church bulletin</a>
+        </p>
+      </iframe>
     </object>
   </main>
 </body>
